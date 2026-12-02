@@ -30743,7 +30743,7 @@ function newPerson(o){const p=Object.assign({id:uid(),nama:'',sex:'L',umur:'',st
 function addFirst(){const p=newPerson({nama:'Pasien',indeks:true,serumah:true});sel={p:p.id,u:null};save();render()}
 function addParents(pid){if(parentUnion(pid))return toast('Orang tua sudah ada');const ay=newPerson({nama:'Ayah',sex:'L'}),ib=newPerson({nama:'Ibu',sex:'P'});G().unions.push({id:uid(),a:ay.id,b:ib.id,jenis:'nikah',status:'bersama',tahun:'',sedarah:false,children:[pid]});save();render()}
 function addPartner(pid){const me=P(pid);const p=newPerson({nama:'Pasangan',sex:me.sex==='L'?'P':'L',serumah:me.serumah});const u={id:uid(),a:me.sex==='P'?p.id:pid,b:me.sex==='P'?pid:p.id,jenis:'nikah',status:'bersama',tahun:'',sedarah:false,children:[]};G().unions.push(u);sel={p:p.id,u:null};save();render()}
-function addChild(pid,unionId){let u=unionId?U(unionId):null;if(!u){u=unionsOf(pid)[0];}if(!u){u={id:uid(),a:pid,b:null,jenis:'nikah',status:'bersama',tahun:'',sedarah:false,children:[]};G().unions.push(u)}const c=newPerson({nama:'Anak',sex:'L'});u.children.push(c.id);sel={p:c.id,u:null};save();render()}
+function addChild(pid,unionId){let u=null;if(unionId==='solo'){u=G().unions.find(x=>x.a===pid&&!x.b)}else u=unionId?U(unionId):unionsOf(pid)[0];if(!u){u={id:uid(),a:pid,b:null,jenis:'nikah',status:'bersama',tahun:'',sedarah:false,children:[]};G().unions.push(u)}const c=newPerson({nama:'Anak',sex:'L'});u.children.push(c.id);sel={p:c.id,u:null};save();render()}
 function addSibling(pid){if(!parentUnion(pid))addParents(pid);const u=parentUnion(pid);const c=newPerson({nama:'Saudara',sex:'L'});u.children.push(c.id);sel={p:c.id,u:null};save();render()}
 function addKids(uidv){const u=U(uidv);if(!u)return;const n=Math.max(1,Math.min(15,parseInt(document.getElementById('kidN')?.value)||1));const sx=document.getElementById('kidSex')?.value||'L';const st=u.children.length;for(let k=1;k<=n;k++){const c=newPerson({nama:'Anak '+(st+k),sex:sx});u.children.push(c.id)}toast(n+' anak ditambahkan')}
 async function delPerson(pid){const pp=P(pid);if(!pp)return;if(!await ask(`Apakah Anda yakin akan menghapus anggota "${pp.nama||'tanpa nama'}" dari genogram?`,'Ya, hapus'))return;const g=G();S.fmap.rels=S.fmap.rels.filter(r=>r.a!==pid&&r.b!==pid);g.rels=(g.rels||[]).filter(r=>r.a!==pid&&r.b!==pid);if(S.fmap.pos)delete S.fmap.pos[pid];g.persons=g.persons.filter(p=>p.id!==pid);
@@ -30785,7 +30785,11 @@ function genoLayout(){
   const me=ucx(pu);const side=c=>{const bk=blockOf.get(c);let sd=0;for(const o of bk.ids){if(o===c)continue;const ou=parentUnion(o);if(ou&&ou!==pu&&pos.has(ou.a))sd+=Math.sign(ucx(ou)-me)}return sd};
   const sibs=[...pu.children].sort((x,y)=>side(x)-side(y)||age(y)-age(x)||pu.children.indexOf(x)-pu.children.indexOf(y));
   let cum=0,mine=0;for(const s of sibs){const b=blockOf.get(s),k=b.ids.indexOf(s);if(s===id)mine=cum+k*SLOT;cum+=bw(b)}
-  return ucx(pu)-(cum-SLOT)/2+mine};
+  let center=ucx(pu);
+  if(!pu.b){const mu=g.unions.find(x=>x!==pu&&x.b&&(x.a===pu.a||x.b===pu.a)&&x.children.some(c=>pos.has(c)));
+   if(mu){const sp=mu.a===pu.a?mu.b:mu.a;const dir=Math.sign(pos.get(pu.a)-pos.get(sp))||-1;let w2=0;for(const c of mu.children){const bk=blockOf.get(c);if(bk)w2+=bw(bk)}
+    const mc=ucx(mu);const edge=mc+dir*(w2/2+SLOT*0.6);center=edge+dir*(cum/2)}}
+  return center-(cum-SLOT)/2+mine};
  const down=()=>{for(const gv of gens){if(gv===min){pack(gv);continue}
   for(const b of rows.get(gv)){
    const wp=b.ids.filter(id=>parentUnion(id));if(wp.length>1&&b.ids.length===2){b.ids.sort((x,y)=>ucx(parentUnion(x))-ucx(parentUnion(y)))}
@@ -30952,7 +30956,7 @@ function genoSVG(interactive){
    if(u.tahun)topTxt.push(`<text x="${mx}" y="${y-11}" text-anchor="middle" font-family="Arial" font-size="11" fill="#1c2b33" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">${u.status==='cerai'||u.status==='nikahlagi'?'c.':'m.'} ${esc(u.tahun)}</text>`);
    if(interactive)hits.push(`<line class="sym" data-u="${u.id}" x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="transparent" stroke-width="18"/>`)}
   const kids=u.children.map(c=>pos.get(c)).filter(Boolean);
-  if(kids.length){const ky=kids[0].y-SZ/2-34;const startY=B?my:dropY;
+  if(kids.length){const ky=kids[0].y-SZ/2-34-(B?0:16);const startY=B?my:dropY;
    out.push(`<line x1="${mx}" y1="${startY}" x2="${mx}" y2="${ky}" stroke="#1c2b33" stroke-width="2"/>`);segs.push([mx,startY,mx,ky]);
    const xs=kids.map(k=>k.x).concat([mx]);segs.push([Math.min(...xs),ky,Math.max(...xs),ky]);kids.forEach(k=>segs.push([k.x,ky,k.x,k.y-SZ/2]));out.push(`<line x1="${Math.min(...xs)}" y1="${ky}" x2="${Math.max(...xs)}" y2="${ky}" stroke="#1c2b33" stroke-width="2"/>`);
    const tw=(u.twins||[]).filter(t=>pos.has(t.a)&&pos.has(t.b)&&u.children.includes(t.a)&&u.children.includes(t.b)),twOf=new Map();tw.forEach(t=>{twOf.set(t.a,t);twOf.set(t.b,t)});
@@ -31182,7 +31186,7 @@ function genoPanel(){const g=G();
   ${(()=>{const pu=parentUnion(p.id);if(!pu||pu.children.length<2)return'';const tw=(pu.twins||[]).find(t=>t.a===p.id||t.b===p.id);const o=tw?(tw.a===p.id?tw.b:tw.a):'';
    return`<label style="margin-top:10px">Kembar dengan</label><select data-tw="${pu.id}"><option value="">Tidak kembar</option>${pu.children.filter(c=>c!==p.id).map(c=>`<option value="${c}" ${c===o?'selected':''}>${esc(P(c)?.nama||'(tanpa nama)')}</option>`).join('')}</select>${tw?`<select data-twt="${pu.id}" style="margin-top:6px"><option value="fraternal" ${tw.tipe!=='identik'?'selected':''}>Kembar fraternal</option><option value="identik" ${tw.tipe==='identik'?'selected':''}>Kembar identik</option></select>`:''}`})()}
   <h3 style="margin-top:12px">Tambah anggota</h3><div class="row"><button class="btn sm" type="button" data-act="g-par">+ Orang tua</button><button class="btn sm" type="button" data-act="g-part">+ Pasangan</button><button class="btn sm" type="button" data-act="g-sib">+ Saudara</button><button class="btn sm" type="button" data-act="g-child">+ Anak</button></div>
-  ${us.length>1?`<label style="margin-top:8px">Anak dari pasangan</label><select id="childUnion">${us.map(x=>{const o=P(x.a===p.id?x.b:x.a);return`<option value="${x.id}">${esc(o?o.nama:'tanpa pasangan')}</option>`}).join('')}</select>`:''}
+  ${us.some(x=>x.b)?`<label style="margin-top:8px">Anak yang ditambahkan merupakan anak dari</label><select id="childUnion">${us.filter(x=>x.b).map(x=>{const o=P(x.a===p.id?x.b:x.a);return`<option value="${x.id}">Hubungan dengan ${esc(o?o.nama||'(tanpa nama)':'pasangan')}</option>`}).join('')}<option value="solo">Hubungan lain / di luar pernikahan ini (garis terpisah dari ${esc(p.nama||'anggota ini')})</option></select><div class="fhint">Pilih opsi terakhir untuk anak bawaan dari pasangan sebelumnya atau anak di luar perkawinan. Garisnya turun langsung dari anggota ini dan tidak bergabung dengan anak pasangan.</div>`:''}
   <div class="row" style="margin-top:12px"><button class="btn sm bad" type="button" data-act="g-del">Hapus orang ini</button></div></div>`}
  else if(u){const opt=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${k}" ${v===k?'selected':''}>${t}</option>`).join('');const noSt=u.jenis==='perkosaan'||u.jenis==='satumalam';
   h+=`<div class="card"><h3>Hubungan pasangan</h3><label>Jenis hubungan</label><select data-gu="jenis">${opt(UJENIS,u.jenis||'nikah')}</select>
